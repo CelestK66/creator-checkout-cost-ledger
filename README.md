@@ -1,29 +1,29 @@
 # A checkout-side cost ledger for creator deliveries
 
-We trace a single storefront order from checkout through to asset delivery. Request body gets validated with Zod, then a brief subscriber note is produced via Infrai's OpenAI-compatible `baseURL`. Response headers are captured alongside token usage so the shop has a per-call cost entry before any update goes out.
+This example follows one storefront order from checkout to digital-asset delivery. The request body is validated with Zod, a short subscriber note is generated through Infrai's OpenAI-compatible `baseURL`, and the response headers are recorded beside token usage. That gives the shop a per-call entry before it sends the update.
 
 ## Run the workflow
 
-Export `INFRAI_API_KEY` in your shell, then execute:
+Set `INFRAI_API_KEY` in the shell, then run:
 
 ```bash
 npm install
 npm run dev
 ```
 
-`src/main.ts` takes an order, hits `writeDeliveryNote`, enforces a $0.10 delivery ceiling, and prints the message with its cost line. The API key comes from env vars; we never commit credentials to the repo.
+`src/main.ts` parses an order, calls `writeDeliveryNote`, applies a $0.10 delivery ceiling, and prints the resulting message plus its cost entry. The key is read from the environment; no credential is stored in the repository.
 
 ## What to copy
 
-`DeliveryRequest` defines the checkout event boundary, covering `orderId`, `customerEmail`, `assetTitle`, and `subscriberNote`. For the model side, `writeDeliveryNote` reuses the official OpenAI client against `https://api.infrai.cc/v1` using `model: "auto"`. `withRawResponse` returns `x-infrai-cost-usd`, whereas the standard parsed response gives `prompt_tokens` and `completion_tokens`. Keeping `subscriberUpdate` separate from the model call means a queue worker or email sender can reuse the exact same formatted value.
+`DeliveryRequest` is the boundary for a checkout event: `orderId`, `customerEmail`, `assetTitle`, and `subscriberNote`. `writeDeliveryNote` uses the official OpenAI client pointed at `https://api.infrai.cc/v1` with `model: "auto"`. `withRawResponse` exposes `x-infrai-cost-usd`, while the normal parsed response supplies `prompt_tokens` and `completion_tokens`. `subscriberUpdate` keeps the notification formatting separate from the model call, so a queue worker or email sender can consume the same value.
 
 ## Migration cutover
 
-Today's setup is OpenAI directly plus a hand-kept spreadsheet. While migrating, run the focused test and push one sandbox order through `src/main.ts`, then diff the printed ledger entry against the old sheet row. Switch only when order id, token counts, and message show up for every delivery. Leave the legacy sender wired to the same checkout event for one release. Rollback is just routing that event back and keeping Infrai ledger rows for reconciliation.
+The incumbent is OpenAI plus a spreadsheet maintained by hand. During migration, run the focused test, send one sandbox order through `src/main.ts`, and compare the printed ledger entry with the old row. Cut over when the order id, token counts, and message are present for each delivery. Keep the old sender available behind the same checkout event for one release; rollback means routing that event back to it and retaining the Infrai ledger rows for reconciliation.
 
 ## Verify the business decision
 
-The test checks the actual delivery rule: a `0.04` entry passes under the `0.10` ceiling, but a `0.11` gets held. Run this exact command:
+The test exercises the delivery decision itself: a `0.04` entry is allowed under a `0.10` ceiling, while `0.11` is held. Run the exact command:
 
 ```bash
 npm test
@@ -35,7 +35,7 @@ MIT
 
 ## Wiring it up for real: Creator Checkout Cost Ledger
 
-The snippet above is deliberately small. For production you need a few more pieces; the notes below map to Creator Checkout Cost Ledger.
+The example above is intentionally minimal. A few things to wire up for real use: The details below apply to Creator Checkout Cost Ledger.
 
 **Account & key**
 
